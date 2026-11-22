@@ -5,6 +5,7 @@ using System.Xml;
 using Rpdf.Core.Model;
 using Rpdf.Core.Office;
 using Rpdf.Core.Pdf;
+using Rpdf.Core.Printing;
 using Rpdf.Core.Rendering;
 using Rpdf.Core.SystemIntegration;
 
@@ -38,10 +39,11 @@ internal static class Program
             RunTest("5. PDF -> Word(.docx) -> 修改 -> 回写 PDF 全闭环", () => TestWordEditLoop(demoPdfBytes));
             RunTest("6. PDF -> Excel(.xlsx) 多工作表与数值样式合规性", () => TestExcelExport(demoPdfBytes));
             RunTest("7. 安全移入系统回收站 API 验证", TestRecycleBin);
+            RunTest("8. 打印纸张自适应 (A4/A3/横竖版) 与页码解析验证", TestPrintAdaptiveLayout);
 
             Console.WriteLine();
             Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine("全部 7 项核心端到端测试均已通过 (ALL PASS)!");
+            Console.WriteLine("全部 8 项核心端到端测试均已通过 (ALL PASS)!");
             Console.ResetColor();
             return 0;
         }
@@ -286,6 +288,32 @@ internal static class Program
         Assert(File.Exists(tmp), "临时文件创建失败");
         RecycleBinHelper.MoveToRecycleBin(tmp);
         Assert(!File.Exists(tmp), "文件未能移入回收站");
+    }
+
+    private static void TestPrintAdaptiveLayout()
+    {
+        // A4 source page (595.28 x 841.89 pt) -> A3 Portrait FitWithMargin
+        var a3 = PrintLayoutEngine.GetPreset("A3");
+        var pA3 = PrintLayoutEngine.CalculatePlacement(595.28, 841.89, a3, PrintOrientationMode.Portrait, PrintScaleMode.FitWithMargin);
+        Assert(Math.Abs(pA3.SheetWidthMm - 297.0) < 0.01 && Math.Abs(pA3.SheetHeightMm - 420.0) < 0.01, "A3 竖版纸张尺寸错误");
+        Assert(pA3.ScaleRatio > 1.30 && pA3.ScaleRatio < 1.42, $"A4->A3 自适应缩放系数异常: {pA3.ScaleRatio:0.###}");
+
+        // A4 source page -> A4 Landscape FitWithMargin (sheet width > height, page scales down and centers horizontally)
+        var a4 = PrintLayoutEngine.GetPreset("A4");
+        var pLand = PrintLayoutEngine.CalculatePlacement(595.28, 841.89, a4, PrintOrientationMode.Landscape, PrintScaleMode.FitWithMargin);
+        Assert(pLand.SheetWidthMm > pLand.SheetHeightMm && Math.Abs(pLand.SheetWidthMm - 297.0) < 0.01, "A4 横版尺寸未翻转");
+        Assert(pLand.ContentWidthDip < pLand.SheetWidthDip && pLand.ContentX > 150.0, $"横版居中偏置异常: ContentX={pLand.ContentX}");
+        Assert(pLand.ContentHeightDip <= pLand.SheetHeightDip - pLand.MarginDip * 2 + 0.5, "横版内容超出上下边距");
+
+        // Borderless fills height tightly
+        var pBorderless = PrintLayoutEngine.CalculatePlacement(595.28, 841.89, a3, PrintOrientationMode.Portrait, PrintScaleMode.FitBorderless);
+        Assert(pBorderless.MarginDip == 0 && pBorderless.ScaleRatio > pA3.ScaleRatio, "无边距模式未比留边模式放大更多");
+
+        // Page range + odd/even parity filtering
+        var oddPages = PrintLayoutEngine.ResolveTargetPages(6, 2, "Custom", "1-4, 6", PrintParityFilter.OddOnly);
+        Assert(oddPages.SequenceEqual([0, 2]), $"自定义奇偶页筛选错误: {string.Join(",", oddPages)}");
+        var curOnly = PrintLayoutEngine.ResolveTargetPages(6, 2, "Current", null, PrintParityFilter.All);
+        Assert(curOnly.SequenceEqual([2]), "当前页范围解析错误");
     }
 
     private static bool CheckPngHasVisibleInk(byte[] png)

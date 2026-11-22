@@ -24,6 +24,10 @@ public sealed class AppSettings
     public bool SmartDetectNumbersOnExcel { get; set; } = true;
     public bool IncludeSummarySheetOnExcel { get; set; } = true;
     public bool ShowThumbnailsSidebar { get; set; } = true;
+    public string DefaultPrintPaper { get; set; } = "A4";
+    public string DefaultPrintOrientation { get; set; } = "Portrait";
+    public string DefaultPrintDuplex { get; set; } = "OneSided";
+    public string DefaultPrintScaleMode { get; set; } = "FitWithMargin";
     public List<string> RecentFiles { get; set; } = [];
 
     public static AppSettings Load()

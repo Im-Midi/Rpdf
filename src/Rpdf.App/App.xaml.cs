@@ -46,7 +46,7 @@ public partial class App : Application
                 if (printerName != null)
                     await PdfPrintService.PrintDirectAsync(pdfBytes, Path.GetFileName(fileToOpen), printerName);
                 else
-                    await PdfPrintService.PrintInteractiveAsync(pdfBytes, Path.GetFileName(fileToOpen));
+                    await PdfPrintService.PrintInteractiveAsync(null, pdfBytes, Path.GetFileName(fileToOpen), 0, settings);
             }
             catch (Exception ex)
             {

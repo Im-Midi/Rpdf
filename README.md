@@ -18,9 +18,9 @@
 - **转 Word (`.docx`) & 转 Excel (`.xlsx`)**：
   - **转 Word**：生成符合 OpenXML 规范的标准 `.docx`（保留标题层级、段落聚合、表格边框底色与内嵌图片）。
   - **转 Excel**：结合网格线检测与空白列对齐双模识别 PDF 表格并按工作表导出，支持智能数字识别、自适应中文列宽及全文汇总表。
-- **安全删除与高效打印**：
+- **安全删除与精巧自适应打印**：
   - 删除功能同时支持「删除 PDF 指定页面后保存」与「将当前 PDF 文件安全移入 Windows 回收站」（全程内存加载，零文件占用锁定）。
-  - 支持高分辨率交互打印及命令行 `/p`、`/pt` 直接打印。
+  - 提供哑光肤感「打印设置与实时纸张自适应预览」窗口：一键切换 `A4` / `A3` / `A5` / `B5` / `B4` / `Letter` / `Legal` / `16开` 等纸张（页面等比自动缩放适配并居中），一键切换 **竖版 / 横版**、**单面 / 双面（长边 / 短边）**、页码范围与奇偶页筛选，同时支持命令行 `/p`、`/pt` 直接打印。
 - **Windows 默认 PDF 安装程序 (`RpdfSetup.exe`)**：
   - 支持图形向导安装、`/silent` 静默安装与 `/uninstall` 完整卸载。
   - 注册完整的 `Rpdf.Document` ProgId、`OpenWithProgids`、`RegisteredApplications`、打开与打印右键菜单及企业级 `DefaultAppAssociations.xml`，遵循 Windows 10/11 系统安全规范引导设为默认 PDF 打开方式。
@@ -37,6 +37,7 @@
 | `PdfLayoutAnalyzer` | 视觉行聚类、网格线 + 空白对齐双算法表格重构、自然段落合并与对齐识别 |
 | `PdfPageMutator` | 基于 AST 可达对象图重映射的无损删页、旋转与干净 PDF 1.7 容器写入器 |
 | `TrueTypeSubsetter` / `PdfWriter` | 解析系统 TrueType (`Deng.ttf` / `Dengb.ttf` / `simhei.ttf`) `cmap`/`hmtx`/`loca`/`glyf` 表生成零重映射稀疏字形子集，输出内嵌中文 `Type0 + Identity-H + ToUnicode` PDF 1.7 |
+| `PrintLayoutEngine` | 通用纸张规格库（A4/A3/A5/B5/B4/Letter/Legal/16开）、横竖版自适应等比缩放排版与自定义页码/奇偶筛选 |
 | `DocxEngine` / `XlsxEngine` | 纯 `ZipArchive` + `XmlWriter` 双向 `.docx` 读写与标准化 `.xlsx` 生成 |
 | `WinRtPdfRenderer` | 纯 COM vtable 函数指针 ABI 调用 `Windows.Data.Pdf`（无外部 WinRT 投影包） |
 | `WindowsShellRegistrar` / `RecycleBinHelper` | Windows `.pdf` 关联注册表写入、快捷方式生成与系统回收站封装 |

@@ -704,7 +704,7 @@ public partial class MainWindow : Window
 
             SetBusy(false);
             string name = string.IsNullOrWhiteSpace(_currentFilePath) ? "Rpdf 文档" : Path.GetFileName(_currentFilePath);
-            bool printed = await PdfPrintService.PrintInteractiveAsync(printBytes, name);
+            bool printed = await PdfPrintService.PrintInteractiveAsync(this, printBytes, name, _currentPageIndex, _settings);
             if (printed) ShowToast("已发送打印任务到打印机");
         }
         catch (Exception ex)
