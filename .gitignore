@@ -1,0 +1,14 @@
+# Build artifacts
+bin/
+obj/
+.vs/
+*.user
+*.suo
+dist/
+src/Rpdf.Setup/payload.zip
+
+# OS & editor files
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/

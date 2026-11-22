@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>RpdfSetup</AssemblyName>
+    <RootNamespace>Rpdf.Setup</RootNamespace>
+    <ApplicationIcon>..\Rpdf.App\Assets\rpdf.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\Rpdf.App\Assets\rpdf.ico" Link="Assets\rpdf.ico" />
+    <EmbeddedResource Include="payload.zip" Condition="Exists('payload.zip')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Rpdf.Core\Rpdf.Core.csproj" />
+  </ItemGroup>
+</Project>
