@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http;
 using System.Text;
 using System.Xml;
 using Rpdf.Core.Model;
@@ -8,6 +10,7 @@ using Rpdf.Core.Pdf;
 using Rpdf.Core.Printing;
 using Rpdf.Core.Rendering;
 using Rpdf.Core.SystemIntegration;
+using Rpdf.Core.Updating;
 
 namespace Rpdf.Tests;
 
@@ -40,10 +43,11 @@ internal static class Program
             RunTest("6. PDF -> Excel(.xlsx) 多工作表与数值样式合规性", () => TestExcelExport(demoPdfBytes));
             RunTest("7. 安全移入系统回收站 API 验证", TestRecycleBin);
             RunTest("8. 打印纸张自适应 (A4/A3/横竖版) 与页码解析验证", TestPrintAdaptiveLayout);
+            RunTest("9. GitHub 在线迭代升级解析、MZ 校验下载与断网识别验证", TestGitHubUpdater);
 
             Console.WriteLine();
             Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine("全部 8 项核心端到端测试均已通过 (ALL PASS)!");
+            Console.WriteLine("全部 9 项核心端到端测试均已通过 (ALL PASS)!");
             Console.ResetColor();
             return 0;
         }
@@ -314,6 +318,70 @@ internal static class Program
         Assert(oddPages.SequenceEqual([0, 2]), $"自定义奇偶页筛选错误: {string.Join(",", oddPages)}");
         var curOnly = PrintLayoutEngine.ResolveTargetPages(6, 2, "Current", null, PrintParityFilter.All);
         Assert(curOnly.SequenceEqual([2]), "当前页范围解析错误");
+    }
+
+    private sealed class MockUpdaterHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(responder(request));
+    }
+
+    private static void TestGitHubUpdater()
+    {
+        // 1. Newer release v1.2.0 available + MZ binary download
+        byte[] fakeExe = new byte[2048];
+        fakeExe[0] = (byte)'M';
+        fakeExe[1] = (byte)'Z';
+        string releaseJson = """
+            {
+              "tag_name": "v1.2.0",
+              "body": "新增打印纸张自适应与性能提升",
+              "assets": [
+                {
+                  "name": "RpdfSetup.exe",
+                  "size": 2048,
+                  "browser_download_url": "https://github.com/Im-Midi/Rpdf/releases/download/v1.2.0/RpdfSetup.exe"
+                }
+              ]
+            }
+            """;
+
+        using var updateHandler = new MockUpdaterHandler(req =>
+        {
+            if (req.RequestUri!.AbsoluteUri.EndsWith("/releases/latest", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(releaseJson, Encoding.UTF8, "application/json")
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(fakeExe)
+            };
+        });
+
+        var resNew = GitHubSelfUpdater.CheckLatestReleaseAsync("https://github.com/Im-Midi/Rpdf", "1.0.0", updateHandler).GetAwaiter().GetResult();
+        Assert(resNew.Status == UpdateCheckStatus.UpdateAvailable, $"期望检测到 UpdateAvailable，实际 {resNew.Status}");
+        Assert(resNew.LatestVersion == "1.2.0", $"版本号解析错误: {resNew.LatestVersion}");
+
+        string dlPath = GitHubSelfUpdater.DownloadInstallerAsync(resNew.DownloadUrl!, resNew.LatestVersion!, customHandler: updateHandler).GetAwaiter().GetResult();
+        Assert(File.Exists(dlPath) && new FileInfo(dlPath).Length == 2048, "模拟安装包未成功落盘");
+        File.Delete(dlPath);
+
+        // 2. Same version -> UpToDate
+        string sameJson = """{ "tag_name": "v1.0.0", "assets": [{ "name": "RpdfSetup.exe", "size": 2048, "browser_download_url": "https://example.com/RpdfSetup.exe" }] }""";
+        using var sameHandler = new MockUpdaterHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(sameJson, Encoding.UTF8, "application/json")
+        });
+        var resSame = GitHubSelfUpdater.CheckLatestReleaseAsync("Im-Midi/Rpdf", "1.0.0", sameHandler).GetAwaiter().GetResult();
+        Assert(resSame.Status == UpdateCheckStatus.UpToDate, $"同版本应返回 UpToDate，实际 {resSame.Status}");
+
+        // 3. Network failure (e.g. GFW / timeout) -> NetworkUnreachable without throwing
+        using var failHandler = new MockUpdaterHandler(_ => throw new HttpRequestException("Connection timed out"));
+        var resFail = GitHubSelfUpdater.CheckLatestReleaseAsync("Im-Midi/Rpdf", "1.0.0", failHandler).GetAwaiter().GetResult();
+        Assert(resFail.Status == UpdateCheckStatus.NetworkUnreachable, $"断网应返回 NetworkUnreachable，实际 {resFail.Status}");
     }
 
     private static bool CheckPngHasVisibleInk(byte[] png)

@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -15,6 +18,7 @@ using Rpdf.Core.Office;
 using Rpdf.Core.Pdf;
 using Rpdf.Core.Rendering;
 using Rpdf.Core.SystemIntegration;
+using Rpdf.Core.Updating;
 
 namespace Rpdf.App;
 
@@ -55,6 +59,7 @@ public partial class MainWindow : Window
     private bool _suppressUiEvents;
     private bool _isWordMode;
     private int _renderGeneration;
+    private bool _isUpdating;
 
     public MainWindow(AppSettings settings, string? initialFile)
     {
@@ -89,10 +94,18 @@ public partial class MainWindow : Window
         LoadSettingsIntoUi();
         RefreshWelcomeRecentList();
 
-        if (!string.IsNullOrWhiteSpace(initialFile) && File.Exists(initialFile))
+        Loaded += async (_, _) =>
         {
-            Loaded += async (_, _) => await OpenPdfFileAsync(initialFile);
-        }
+            if (!string.IsNullOrWhiteSpace(initialFile) && File.Exists(initialFile))
+                await OpenPdfFileAsync(initialFile);
+
+            if (_settings.AutoCheckUpdateOnStartup)
+            {
+                await Task.Delay(1200);
+                if (IsLoaded)
+                    await RunUpdateFlowAsync(manualTrigger: false);
+            }
+        };
     }
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -1067,6 +1080,10 @@ public partial class MainWindow : Window
         ChkRecognizeTables.IsChecked = _settings.RecognizeTablesOnConvert;
         ChkSmartNumbers.IsChecked = _settings.SmartDetectNumbersOnExcel;
         ChkExcelSummary.IsChecked = _settings.IncludeSummarySheetOnExcel;
+        ChkAutoUpdateStartup.IsChecked = _settings.AutoCheckUpdateOnStartup;
+        AboutVersionText.Text = $"v{GetAppVersion()}";
+        string repoSlug = GitHubSelfUpdater.NormalizeRepoSlug(_settings.GitHubUpdateRepo);
+        BtnGitHubRepoLink.Content = $"github.com/{repoSlug} ↗";
 
         foreach (ComboBoxItem item in ComboDefaultZoom.Items)
         {
@@ -1157,6 +1174,193 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"注册默认 PDF 打开方式失败：{ex.Message}", "Rpdf", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    // About Panel & GitHub Auto-Update
+    private static string GetAppVersion()
+    {
+        var v = Assembly.GetExecutingAssembly().GetName().Version;
+        return v == null ? "1.0.0" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+    }
+
+    private void BtnAbout_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsOverlay.Visibility = Visibility.Collapsed;
+        AboutOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void BtnCloseAbout_Click(object sender, RoutedEventArgs e) => AboutOverlay.Visibility = Visibility.Collapsed;
+    private void AboutBackdrop_Click(object sender, MouseButtonEventArgs e) => AboutOverlay.Visibility = Visibility.Collapsed;
+
+    private void BtnCopyWeChat_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText("e_page");
+            ShowToast("已复制作者微信号：e_page");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"复制到剪贴板失败：{ex.Message}", "Rpdf", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void BtnOpenWebsite_Click(object sender, RoutedEventArgs e)
+    {
+        OpenExternalUrl("https://epage.cc");
+    }
+
+    private void BtnOpenGitHubRepo_Click(object sender, RoutedEventArgs e)
+    {
+        string slug = GitHubSelfUpdater.NormalizeRepoSlug(_settings.GitHubUpdateRepo);
+        OpenExternalUrl($"https://github.com/{slug}");
+    }
+
+    private static void OpenExternalUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"无法打开网址 {url}：{ex.Message}", "Rpdf", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ChkAutoUpdateStartup_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        _settings.AutoCheckUpdateOnStartup = ChkAutoUpdateStartup.IsChecked == true;
+        _settings.Save();
+    }
+
+    private async void BtnCheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        await RunUpdateFlowAsync(manualTrigger: true);
+    }
+
+    private async Task RunUpdateFlowAsync(bool manualTrigger)
+    {
+        if (_isUpdating) return;
+        _isUpdating = true;
+
+        string currentVer = GetAppVersion();
+        string slug = GitHubSelfUpdater.NormalizeRepoSlug(_settings.GitHubUpdateRepo);
+        string repoWebUrl = $"https://github.com/{slug}";
+
+        try
+        {
+            BtnCheckUpdate.IsEnabled = false;
+            AboutUpdateProgressBar.Visibility = Visibility.Collapsed;
+            if (manualTrigger)
+                AboutUpdateStatusText.Text = $"正在直连 GitHub ({slug}) 检测最新版本...";
+
+            var check = await GitHubSelfUpdater.CheckLatestReleaseAsync(slug, currentVer);
+
+            if (check.Status == UpdateCheckStatus.NetworkUnreachable)
+            {
+                AboutUpdateStatusText.Text = $"更新网址无法连接 ({check.CheckedUrl})";
+                if (manualTrigger)
+                {
+                    MessageBox.Show(
+                        $"更新网址无法打开（{check.CheckedUrl}）。\n\n可能由于当前网络环境（如大陆网络访问限制）无法连接 GitHub 更新服务器，请检查网络后重试，或访问官网 epage.cc 获取最新版本。",
+                        "Rpdf 在线更新",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+                return;
+            }
+
+            if (check.Status == UpdateCheckStatus.UpToDate)
+            {
+                AboutUpdateStatusText.Text = $"当前已是最新版本 (v{currentVer})";
+                if (manualTrigger)
+                    ShowToast($"当前已是最新版本 (v{currentVer})");
+                return;
+            }
+
+            // New version detected -> open About panel and automatically download installer
+            SettingsOverlay.Visibility = Visibility.Collapsed;
+            AboutOverlay.Visibility = Visibility.Visible;
+            AboutUpdateProgressBar.Value = 0;
+            AboutUpdateProgressBar.IsIndeterminate = check.AssetSizeBytes <= 0;
+            AboutUpdateProgressBar.Visibility = Visibility.Visible;
+            AboutUpdateStatusText.Text = $"发现新版本 v{check.LatestVersion}，正在自动下载安装包...";
+
+            var progress = new Progress<(long Downloaded, long? Total)>(p =>
+            {
+                long total = p.Total ?? check.AssetSizeBytes;
+                if (total > 0)
+                {
+                    AboutUpdateProgressBar.IsIndeterminate = false;
+                    double pct = Math.Clamp(p.Downloaded * 100.0 / total, 0, 100);
+                    AboutUpdateProgressBar.Value = pct;
+                    AboutUpdateStatusText.Text = $"正在下载 v{check.LatestVersion} 安装包：{p.Downloaded / 1024.0 / 1024.0:0.00} / {total / 1024.0 / 1024.0:0.00} MB ({pct:0}%)";
+                }
+                else
+                {
+                    AboutUpdateProgressBar.IsIndeterminate = true;
+                    AboutUpdateStatusText.Text = $"正在下载 v{check.LatestVersion} 安装包：{p.Downloaded / 1024.0:0} KB...";
+                }
+            });
+
+            string installerPath;
+            try
+            {
+                installerPath = await GitHubSelfUpdater.DownloadInstallerAsync(
+                    check.DownloadUrl!,
+                    check.LatestVersion ?? "latest",
+                    progress);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+            {
+                AboutUpdateProgressBar.Visibility = Visibility.Collapsed;
+                AboutUpdateStatusText.Text = "更新安装包下载失败，更新网址无法连接。";
+                MessageBox.Show(
+                    $"更新网址无法打开或下载中断（{repoWebUrl}）。\n\n可能由于当前网络环境（如大陆网络访问限制）无法下载更新包，请稍后重试或访问官网 epage.cc。\n\n详细信息：{ex.Message}",
+                    "Rpdf 在线更新",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            AboutUpdateProgressBar.Value = 100;
+            AboutUpdateStatusText.Text = $"v{check.LatestVersion} 下载完成，正在启动自动升级安装...";
+
+            if (_readDirty || _wordDirty)
+            {
+                var saveChoice = MessageBox.Show(
+                    $"新版本 v{check.LatestVersion} 已下载就绪，即将退出当前窗口并自动升级。\n\n检测到您当前文档有未保存修改，是否先保存后再升级？",
+                    "Rpdf 在线升级",
+                    MessageBoxButton.YesNoCancel,
+                    MessageBoxImage.Question);
+                if (saveChoice == MessageBoxResult.Cancel)
+                {
+                    AboutUpdateStatusText.Text = $"v{check.LatestVersion} 已就绪（已暂缓安装）";
+                    return;
+                }
+                if (saveChoice == MessageBoxResult.Yes)
+                    await SaveCurrentDocumentAsync(forceSaveAs: false);
+            }
+
+            int pid = Environment.ProcessId;
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = installerPath,
+                Arguments = $"/silent /wait-pid {pid} /relaunch",
+                UseShellExecute = true
+            });
+
+            _readDirty = false;
+            _wordDirty = false;
+            Application.Current.Shutdown();
+        }
+        finally
+        {
+            _isUpdating = false;
+            BtnCheckUpdate.IsEnabled = true;
         }
     }
 

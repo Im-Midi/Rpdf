@@ -17,6 +17,31 @@ public partial class App : Application
 
         bool silent = e.Args.Any(a => a.Equals("/silent", StringComparison.OrdinalIgnoreCase) || a.Equals("/s", StringComparison.OrdinalIgnoreCase));
         bool uninstall = e.Args.Any(a => a.Equals("/uninstall", StringComparison.OrdinalIgnoreCase) || a.Equals("/u", StringComparison.OrdinalIgnoreCase));
+        bool relaunch = e.Args.Any(a => a.Equals("/relaunch", StringComparison.OrdinalIgnoreCase));
+        int? waitPid = null;
+
+        for (int i = 0; i + 1 < e.Args.Length; i++)
+        {
+            if (e.Args[i].Equals("/wait-pid", StringComparison.OrdinalIgnoreCase) &&
+                int.TryParse(e.Args[i + 1], out int parsedPid) && parsedPid > 0)
+            {
+                waitPid = parsedPid;
+                break;
+            }
+        }
+
+        if (waitPid.HasValue)
+        {
+            try
+            {
+                using var proc = Process.GetProcessById(waitPid.Value);
+                proc.WaitForExit(12000);
+            }
+            catch
+            {
+                // Process already exited
+            }
+        }
 
         if (uninstall)
         {
@@ -45,6 +70,15 @@ public partial class App : Application
                     createDesktopShortcut: true,
                     setDefaultPdfReader: true,
                     launchSystemPrompt: false);
+
+                if (relaunch)
+                {
+                    string exePath = SetupEngine.InstalledExePath(SetupEngine.DefaultInstallDir);
+                    if (File.Exists(exePath))
+                    {
+                        Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = true });
+                    }
+                }
                 Shutdown(0);
             }
             catch (Exception ex)
@@ -85,12 +119,13 @@ public static class SetupEngine
         if (resName == null)
             throw new InvalidOperationException("安装包内未嵌入 payload.zip，请先通过 build.ps1 打包发布。");
 
-        using (Stream? rs = asm.GetManifestResourceStream(resName))
+        RetryIo(() =>
         {
-            if (rs == null) throw new InvalidOperationException("无法读取内嵌安装包资源。");
+            using Stream? rs = asm.GetManifestResourceStream(resName)
+                ?? throw new InvalidOperationException("无法读取内嵌安装包资源。");
             using var zip = new ZipArchive(rs, ZipArchiveMode.Read);
             zip.ExtractToDirectory(installDir, overwriteFiles: true);
-        }
+        });
 
         string exePath = InstalledExePath(installDir);
         if (!File.Exists(exePath))
@@ -102,7 +137,7 @@ public static class SetupEngine
         if (!string.IsNullOrWhiteSpace(selfExe) && File.Exists(selfExe) &&
             !string.Equals(selfExe, uninstallerPath, StringComparison.OrdinalIgnoreCase))
         {
-            File.Copy(selfExe, uninstallerPath, overwrite: true);
+            RetryIo(() => File.Copy(selfExe, uninstallerPath, overwrite: true));
         }
 
         // Shortcuts
@@ -181,6 +216,22 @@ public static class SetupEngine
             else
             {
                 Directory.Delete(installDir, recursive: true);
+            }
+        }
+    }
+
+    private static void RetryIo(Action action)
+    {
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                action();
+                return;
+            }
+            catch (IOException) when (attempt < 4)
+            {
+                Thread.Sleep(300);
             }
         }
     }

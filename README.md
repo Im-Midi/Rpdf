@@ -21,6 +21,9 @@
 - **安全删除与精巧自适应打印**：
   - 删除功能同时支持「删除 PDF 指定页面后保存」与「将当前 PDF 文件安全移入 Windows 回收站」（全程内存加载，零文件占用锁定）。
   - 提供哑光肤感「打印设置与实时纸张自适应预览」窗口：一键切换 `A4` / `A3` / `A5` / `B5` / `B4` / `Letter` / `Legal` / `16开` 等纸张（页面等比自动缩放适配并居中），一键切换 **竖版 / 横版**、**单面 / 双面（长边 / 短边）**、页码范围与奇偶页筛选，同时支持命令行 `/p`、`/pt` 直接打印。
+- **精巧「关于」与 GitHub 直连在线自动升级**：
+  - 主界面右上角提供 **「ⓘ 关于」** 入口，展示版本号、作者微信号 `e_page`（一键复制）与官方网站 `epage.cc`（点击直接浏览器跳转）。
+  - 软件启动及手动点击检查更新时直连 GitHub 仓库（`https://github.com/Im-Midi/Rpdf`）Releases：检测到新版 `RpdfSetup.exe` 后自动下载校验并静默热升级重启；若因大陆网络环境等无法打开更新网址，将明确弹窗告知用户。
 - **Windows 默认 PDF 安装程序 (`RpdfSetup.exe`)**：
   - 支持图形向导安装、`/silent` 静默安装与 `/uninstall` 完整卸载。
   - 注册完整的 `Rpdf.Document` ProgId、`OpenWithProgids`、`RegisteredApplications`、打开与打印右键菜单及企业级 `DefaultAppAssociations.xml`，遵循 Windows 10/11 系统安全规范引导设为默认 PDF 打开方式。
@@ -40,6 +43,7 @@
 | `PrintLayoutEngine` | 通用纸张规格库（A4/A3/A5/B5/B4/Letter/Legal/16开）、横竖版自适应等比缩放排版与自定义页码/奇偶筛选 |
 | `DocxEngine` / `XlsxEngine` | 纯 `ZipArchive` + `XmlWriter` 双向 `.docx` 读写与标准化 `.xlsx` 生成 |
 | `WinRtPdfRenderer` | 纯 COM vtable 函数指针 ABI 调用 `Windows.Data.Pdf`（无外部 WinRT 投影包） |
+| `GitHubSelfUpdater` | 基于标准库 `HttpClient` + `System.Text.Json` 直连 GitHub Releases 版本比对、安装包流式下载、`MZ` 签名校验与不可达诊断 |
 | `WindowsShellRegistrar` / `RecycleBinHelper` | Windows `.pdf` 关联注册表写入、快捷方式生成与系统回收站封装 |
 
 ---
@@ -70,7 +74,16 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 - **安装程序 (`RpdfSetup.exe`)**：
   - 双击运行 — 打开哑光安装向导（默认勾选设为系统默认 PDF 打开方式）
   - `RpdfSetup.exe /silent` — 静默安装到 `%LocalAppData%\Programs\Rpdf` 并写入完整 `.pdf` 关联
+  - `RpdfSetup.exe /silent /wait-pid <PID> /relaunch` — 在线热更新等待旧进程退出后覆盖并重启
   - `RpdfSetup.exe /uninstall` — 干净卸载程序与系统关联
+
+---
+
+## 在线迭代发布规范（GitHub Releases）
+
+1. 升级 `src/Rpdf.Core/Rpdf.Core.csproj`、`src/Rpdf.App/Rpdf.App.csproj`、`src/Rpdf.Setup/Rpdf.Setup.csproj` 中的 `<Version>`（例如 `1.0.1`）。
+2. 运行 `.\build.ps1` 重新生成 `dist\RpdfSetup.exe`。
+3. 在 GitHub 仓库（`https://github.com/Im-Midi/Rpdf/releases`）创建对应 Tag（如 `v1.0.1`）并上传 `RpdfSetup.exe`，已安装的客户端将自动检测并完成在线迭代更新。
 
 ---
 
@@ -79,7 +92,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 本仓库当前采用 [MIT License](LICENSE) 模板并在本地完成 Git 初始化。待确认完成专利申报或可公开时，可执行以下命令推送至您的 GitHub 仓库：
 
 ```bash
-git remote add origin https://github.com/<你的用户名>/Rpdf.git
+git remote add origin https://github.com/Im-Midi/Rpdf.git
 git branch -M main
 git push -u origin main
 ```

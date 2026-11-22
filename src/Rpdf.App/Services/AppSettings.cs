@@ -28,6 +28,8 @@ public sealed class AppSettings
     public string DefaultPrintOrientation { get; set; } = "Portrait";
     public string DefaultPrintDuplex { get; set; } = "OneSided";
     public string DefaultPrintScaleMode { get; set; } = "FitWithMargin";
+    public string GitHubUpdateRepo { get; set; } = "Im-Midi/Rpdf";
+    public bool AutoCheckUpdateOnStartup { get; set; } = true;
     public List<string> RecentFiles { get; set; } = [];
 
     public static AppSettings Load()

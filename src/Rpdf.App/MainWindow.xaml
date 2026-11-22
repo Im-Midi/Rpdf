@@ -135,7 +135,7 @@
                         <Button x:Name="BtnPrint" Content="打印" Style="{StaticResource MatteGhostButtonStyle}" Click="BtnPrint_Click" IsEnabled="False" ToolTip="打印当前文档 (Ctrl+P)"/>
                     </StackPanel>
 
-                    <!-- Right: Settings + Window Caption Controls -->
+                    <!-- Right: Settings + About + Window Caption Controls -->
                     <StackPanel Grid.Column="2"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center"
@@ -144,9 +144,16 @@
                                 Content="⚙ 设置"
                                 Style="{StaticResource MatteButtonStyle}"
                                 Padding="10,5"
-                                Margin="0,0,10,0"
+                                Margin="0,0,6,0"
                                 Click="BtnSettings_Click"
                                 ToolTip="外观、护眼纸色与默认打开方式设置"/>
+                        <Button x:Name="BtnAbout"
+                                Content="ⓘ 关于"
+                                Style="{StaticResource MatteButtonStyle}"
+                                Padding="10,5"
+                                Margin="0,0,10,0"
+                                Click="BtnAbout_Click"
+                                ToolTip="关于作者 (微信 e_page / epage.cc) 与在线升级"/>
 
                         <Button Content="─" Style="{StaticResource MatteCaptionButtonStyle}" FontSize="11" Click="BtnMin_Click" ToolTip="最小化"/>
                         <Button x:Name="BtnMaxRestore" Content="□" Style="{StaticResource MatteCaptionButtonStyle}" FontSize="12" Click="BtnMax_Click" ToolTip="最大化 / 还原"/>
@@ -653,6 +660,147 @@
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
+                    </Border>
+                </Grid>
+
+                <!-- About & Online Auto-Update Modal Overlay -->
+                <Grid x:Name="AboutOverlay"
+                      Grid.Column="0" Grid.ColumnSpan="2"
+                      Visibility="Collapsed">
+                    <Border Background="#3D000000" MouseLeftButtonDown="AboutBackdrop_Click"/>
+                    <Border Width="452"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource BgCard}"
+                            BorderBrush="{DynamicResource BorderMatte}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="24,22">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.14" Color="#1E1E20"/>
+                        </Border.Effect>
+                        <StackPanel>
+                            <!-- Header -->
+                            <DockPanel Margin="0,0,0,14">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource AccentPrimary}" Margin="0,0,10,0">
+                                        <Border Width="14" Height="18" CornerRadius="2" Background="#F3F1EC"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="关于 Rpdf" FontSize="16.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                            <Border Background="{DynamicResource BgButton}" BorderBrush="{DynamicResource BorderMatte}" BorderThickness="1" CornerRadius="6" Padding="7,1" Margin="8,0,0,0">
+                                                <TextBlock x:Name="AboutVersionText" Text="v1.0.0" FontSize="11.5" Foreground="{DynamicResource TextSecondary}"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="全自研零依赖 · 哑光肤感 PDF 阅读与编辑工具" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource MatteGhostButtonStyle}" Click="BtnCloseAbout_Click"/>
+                            </DockPanel>
+
+                            <!-- Author & Website Card -->
+                            <Border Background="{DynamicResource BgWindow}"
+                                    BorderBrush="{DynamicResource BorderMatte}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="16,14"
+                                    Margin="0,0,0,14">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <TextBlock Text="作者微信号" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Width="78"/>
+                                        <Button DockPanel.Dock="Right" Content="复制" Style="{StaticResource MatteButtonStyle}" Padding="10,3" FontSize="11.5" Click="BtnCopyWeChat_Click"/>
+                                        <TextBlock Text="e_page" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+
+                                    <Border Height="1" Background="{DynamicResource BorderMatte}" Margin="0,0,0,10"/>
+
+                                    <DockPanel>
+                                        <TextBlock Text="官方网站" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Width="78"/>
+                                        <Button DockPanel.Dock="Right" Content="立即访问 ↗" Style="{StaticResource MatteButtonStyle}" Padding="10,3" FontSize="11.5" Click="BtnOpenWebsite_Click"/>
+                                        <Button Content="epage.cc"
+                                                Click="BtnOpenWebsite_Click"
+                                                Cursor="Hand"
+                                                HorizontalAlignment="Left"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Padding="0">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <TextBlock Text="{TemplateBinding Content}"
+                                                               FontSize="13.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentWarm}"
+                                                               TextDecorations="Underline"
+                                                               VerticalAlignment="Center"/>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- GitHub Online Auto-Update Card -->
+                            <Border Background="{DynamicResource BgWindow}"
+                                    BorderBrush="{DynamicResource BorderMatte}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="16,14">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <TextBlock Text="在线迭代升级" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                        <Button x:Name="BtnGitHubRepoLink"
+                                                DockPanel.Dock="Right"
+                                                Content="github.com/Im-Midi/Rpdf ↗"
+                                                Click="BtnOpenGitHubRepo_Click"
+                                                Cursor="Hand"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Padding="0">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <TextBlock Text="{TemplateBinding Content}"
+                                                               FontSize="11.5"
+                                                               Foreground="{DynamicResource TextSecondary}"
+                                                               TextDecorations="Underline"
+                                                               VerticalAlignment="Center"/>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </DockPanel>
+
+                                    <CheckBox x:Name="ChkAutoUpdateStartup"
+                                              Content="启动软件时直连 GitHub 自动检测并更新"
+                                              FontSize="12.5"
+                                              Margin="0,0,0,10"
+                                              Checked="ChkAutoUpdateStartup_Changed"
+                                              Unchecked="ChkAutoUpdateStartup_Changed"/>
+
+                                    <TextBlock x:Name="AboutUpdateStatusText"
+                                               Text="直连 GitHub Releases，检测到新版安装包将自动下载升级。"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource TextSecondary}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,10"/>
+
+                                    <ProgressBar x:Name="AboutUpdateProgressBar"
+                                                 Height="7"
+                                                 Minimum="0"
+                                                 Maximum="100"
+                                                 Visibility="Collapsed"
+                                                 Background="{DynamicResource BgButton}"
+                                                 Foreground="{DynamicResource AccentPrimary}"
+                                                 BorderThickness="0"
+                                                 Margin="0,0,0,12"/>
+
+                                    <Button x:Name="BtnCheckUpdate"
+                                            Content="检查并自动更新"
+                                            Style="{StaticResource MatteAccentButtonStyle}"
+                                            Padding="16,8"
+                                            Click="BtnCheckUpdate_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </Border>
                 </Grid>
             </Grid>
